@@ -99,6 +99,10 @@ quarkus/data/*.db
 .env
 .env.test
 
+# Secrets for docker-compose.yml; only the *.env.example files are committed
+/env/*.env
+
 # Keycloak state dir as suggested in the docs
 # -Dkc.home.dir=.kc
 .kc
+/.vs
