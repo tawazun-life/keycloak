@@ -1,0 +1,165 @@
+/*
+ * Interopify Cath account console theme.
+ *
+ * Applies the Interopify Surgical design (Interopify.Surgical/src/index.css) to the
+ * keycloak.v4 account console (PatternFly 6). The token values repeat
+ * login/resources/css/interopify.css: keep the two files in sync.
+ *
+ * This file loads after the console's own stylesheet, so rules with the same specificity
+ * override PatternFly by source order.
+ */
+
+/* ---------- Surgical design tokens: light ---------- */
+:root {
+  --ic-bg: #eef2f7;
+  --ic-panel: #ffffff;
+  --ic-panel-2: #f5f8fc;
+  --ic-panel-3: #e9eff7;
+  --ic-line: #d5deea;
+  --ic-line-soft: #e4eaf2;
+  --ic-text: #132033;
+  --ic-muted: #55657a;
+  --ic-faint: #8493a6;
+  --ic-accent: #0a6bcb;
+  --ic-accent-hover: #0b74db;
+  --ic-accent-soft: rgba(10, 107, 203, 0.1);
+  --ic-accent-ink: #ffffff;
+  --ic-ok: #0f8a5a;
+  --ic-warn: #b86a00;
+  --ic-danger: #c62f2a;
+  --ic-font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ic-font-mono: "Cascadia Mono", "SF Mono", ui-monospace, Consolas, monospace;
+}
+
+/* ---------- Surgical design tokens: dark (the default, see js/dark-theme.js) ---------- */
+:root.pf-v6-theme-dark {
+  color-scheme: dark;
+  --ic-bg: #0a111d;
+  --ic-panel: #101a2c;
+  --ic-panel-2: #152238;
+  --ic-panel-3: #1b2b46;
+  --ic-line: #22334f;
+  --ic-line-soft: #1a2940;
+  --ic-text: #e7eef8;
+  --ic-muted: #8da1bc;
+  --ic-faint: #5f738f;
+  --ic-accent: #4cc2ff;
+  --ic-accent-hover: #52d2ff;
+  --ic-accent-soft: rgba(76, 194, 255, 0.14);
+  --ic-accent-ink: #04121f;
+  --ic-ok: #35d39a;
+  --ic-warn: #ffb347;
+  --ic-danger: #ff5f57;
+}
+
+/* ---------- PatternFly 6 global tokens -> Surgical tokens ---------- */
+:root {
+  --pf-t--global--font--family--body: var(--ic-font);
+  --pf-t--global--font--family--heading: var(--ic-font);
+  --pf-t--global--font--family--mono: var(--ic-font-mono);
+
+  --pf-t--global--background--color--primary--default: var(--ic-panel);
+  --pf-t--global--background--color--primary--hover: var(--ic-panel-2);
+  --pf-t--global--background--color--primary--clicked: var(--ic-panel-3);
+  --pf-t--global--background--color--secondary--default: var(--ic-bg);
+  --pf-t--global--background--color--secondary--hover: var(--ic-panel-2);
+  --pf-t--global--background--color--secondary--clicked: var(--ic-panel-3);
+  --pf-t--global--background--color--tertiary--default: var(--ic-panel-3);
+  --pf-t--global--background--color--floating--default: var(--ic-panel-2);
+  --pf-t--global--background--color--floating--hover: var(--ic-panel-3);
+  --pf-t--global--background--color--floating--clicked: var(--ic-panel-3);
+  --pf-t--global--background--color--control--default: var(--ic-bg);
+  --pf-t--global--background--color--control--read-only: var(--ic-panel-2);
+  --pf-t--global--background--color--action--plain--hover: var(--ic-panel-2);
+  --pf-t--global--background--color--action--plain--clicked: var(--ic-panel-3);
+  --pf-t--global--background--color--action--plain--alt--hover: var(--ic-panel-2);
+  --pf-t--global--background--color--action--plain--alt--clicked: var(--ic-panel-3);
+  --pf-t--global--background--color--disabled--default: var(--ic-panel-3);
+  --pf-t--global--text--color--on-disabled: var(--ic-faint);
+  --pf-t--global--border--color--disabled: var(--ic-line);
+
+  --pf-t--global--text--color--regular: var(--ic-text);
+  --pf-t--global--text--color--subtle: var(--ic-muted);
+  --pf-t--global--text--color--placeholder: var(--ic-faint);
+  --pf-t--global--text--color--brand--default: var(--ic-accent);
+  --pf-t--global--text--color--link--default: var(--ic-accent);
+  --pf-t--global--text--color--link--hover: var(--ic-accent-hover);
+  --pf-t--global--text--color--on-brand--default: var(--ic-accent-ink);
+  --pf-t--global--text--color--on-brand--hover: var(--ic-accent-ink);
+  --pf-t--global--text--color--on-brand--clicked: var(--ic-accent-ink);
+  --pf-t--global--text--color--status--danger--default: var(--ic-danger);
+
+  --pf-t--global--icon--color--regular: var(--ic-text);
+  --pf-t--global--icon--color--subtle: var(--ic-muted);
+  --pf-t--global--icon--color--brand--default: var(--ic-accent);
+  --pf-t--global--icon--color--on-brand--default: var(--ic-accent-ink);
+
+  --pf-t--global--border--color--default: var(--ic-line);
+  --pf-t--global--border--color--subtle: var(--ic-line-soft);
+  --pf-t--global--border--color--hover: var(--ic-faint);
+  --pf-t--global--border--color--clicked: var(--ic-accent);
+  --pf-t--global--border--color--control--default: var(--ic-line);
+
+  --pf-t--global--color--brand--default: var(--ic-accent);
+  --pf-t--global--color--brand--hover: var(--ic-accent-hover);
+  --pf-t--global--color--brand--clicked: var(--ic-accent-hover);
+  --pf-t--global--color--status--danger--default: var(--ic-danger);
+  --pf-t--global--color--status--warning--default: var(--ic-warn);
+  --pf-t--global--color--status--success--default: var(--ic-ok);
+  --pf-t--global--color--status--info--default: var(--ic-accent);
+  --pf-t--global--focus-ring--color--default: var(--ic-accent);
+}
+
+body {
+  background-color: var(--ic-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Loading screen rendered by index.ftl before the console starts */
+.keycloak__loading-container,
+.pf-v6-theme-dark .keycloak__loading-container {
+  color: var(--ic-text);
+  background-color: var(--ic-bg);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ic-line);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* ---------- Components: Surgical radii and weights ---------- */
+:root .pf-v6-c-button {
+  --pf-v6-c-button--BorderRadius: 10px;
+  --pf-v6-c-button--FontWeight: 600;
+  --pf-v6-c-button--m-control--BorderRadius: 9px;
+}
+
+:root .pf-v6-c-form-control {
+  --pf-v6-c-form-control--BorderRadius: 9px;
+}
+
+:root .pf-v6-c-form-control:focus-within {
+  --pf-v6-c-form-control--after--BorderColor: var(--ic-accent);
+  --pf-v6-c-form-control--hover--after--BorderColor: var(--ic-accent);
+  box-shadow: 0 0 0 3px var(--ic-accent-soft);
+}
+
+:root .pf-v6-c-card {
+  --pf-v6-c-card--BorderRadius: 14px;
+}
+
+:root .pf-v6-c-form__label-text {
+  font-weight: 650;
+}
+
+h1, h2, h3, h4,
+.pf-v6-c-title {
+  letter-spacing: -0.01em;
+}

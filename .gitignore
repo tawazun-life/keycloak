@@ -99,6 +99,13 @@ quarkus/data/*.db
 .env
 .env.test
 
+# Secrets for docker-compose.yml; only the *.env.example files are committed
+/env/*.env
+
+# Custom provider JARs baked into the Keycloak image (overrides *.jar above)
+!/docker/keycloak/providers/*.jar
+
 # Keycloak state dir as suggested in the docs
 # -Dkc.home.dir=.kc
 .kc
+/.vs

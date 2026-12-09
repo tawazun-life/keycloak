@@ -1,0 +1,376 @@
+/*
+ * Interopify Cath login theme.
+ *
+ * Applies the Interopify Surgical design (Interopify.Surgical/src/index.css) to the
+ * keycloak.v3 login pages, which are built with PatternFly 6. The Surgical tokens are
+ * declared as --ic-* properties and mapped onto the PatternFly global tokens, so every
+ * login page (sign in, registration, password reset, OTP, recovery codes, errors, ...)
+ * follows the same palette. account/resources/css/interopify.css repeats the token
+ * values: keep the two files in sync.
+ *
+ * This file loads after PatternFly and keycloak.v3/css/styles.css, so rules with the
+ * same specificity override them by source order.
+ */
+
+/* ---------- Surgical design tokens: light ---------- */
+:root {
+  --ic-bg: #eef2f7;
+  --ic-panel: #ffffff;
+  --ic-panel-2: #f5f8fc;
+  --ic-panel-3: #e9eff7;
+  --ic-line: #d5deea;
+  --ic-line-soft: #e4eaf2;
+  --ic-text: #132033;
+  --ic-muted: #55657a;
+  --ic-faint: #8493a6;
+  --ic-accent: #0a6bcb;
+  --ic-accent-hover: #0b74db;
+  --ic-accent-soft: rgba(10, 107, 203, 0.1);
+  --ic-accent-ink: #ffffff;
+  --ic-ok: #0f8a5a;
+  --ic-ok-soft: rgba(15, 138, 90, 0.12);
+  --ic-warn: #b86a00;
+  --ic-warn-soft: rgba(184, 106, 0, 0.12);
+  --ic-danger: #c62f2a;
+  --ic-danger-soft: rgba(198, 47, 42, 0.1);
+  --ic-shadow: 0 12px 40px rgba(20, 40, 70, 0.16);
+  --ic-glow: #d6e6fa;
+  --ic-brand-gradient: linear-gradient(140deg, #4cc2ff, #2b6cff);
+  --ic-brand-ink: #04121f;
+  --ic-font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ic-font-mono: "Cascadia Mono", "SF Mono", ui-monospace, Consolas, monospace;
+}
+
+/* ---------- Surgical design tokens: dark (the default, see theme.properties) ---------- */
+:root.pf-v6-theme-dark {
+  color-scheme: dark;
+  --ic-bg: #0a111d;
+  --ic-panel: #101a2c;
+  --ic-panel-2: #152238;
+  --ic-panel-3: #1b2b46;
+  --ic-line: #22334f;
+  --ic-line-soft: #1a2940;
+  --ic-text: #e7eef8;
+  --ic-muted: #8da1bc;
+  --ic-faint: #5f738f;
+  --ic-accent: #4cc2ff;
+  --ic-accent-hover: #52d2ff;
+  --ic-accent-soft: rgba(76, 194, 255, 0.14);
+  --ic-accent-ink: #04121f;
+  --ic-ok: #35d39a;
+  --ic-ok-soft: rgba(53, 211, 154, 0.14);
+  --ic-warn: #ffb347;
+  --ic-warn-soft: rgba(255, 179, 71, 0.15);
+  --ic-danger: #ff5f57;
+  --ic-danger-soft: rgba(255, 95, 87, 0.15);
+  --ic-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --ic-glow: #15294a;
+}
+
+/* ---------- PatternFly 6 global tokens -> Surgical tokens ---------- */
+:root {
+  --pf-t--global--font--family--body: var(--ic-font);
+  --pf-t--global--font--family--heading: var(--ic-font);
+  --pf-t--global--font--family--mono: var(--ic-font-mono);
+
+  --pf-t--global--background--color--primary--default: var(--ic-panel);
+  --pf-t--global--background--color--primary--hover: var(--ic-panel-2);
+  --pf-t--global--background--color--primary--clicked: var(--ic-panel-3);
+  --pf-t--global--background--color--secondary--default: var(--ic-bg);
+  --pf-t--global--background--color--secondary--hover: var(--ic-panel-2);
+  --pf-t--global--background--color--secondary--clicked: var(--ic-panel-3);
+  --pf-t--global--background--color--tertiary--default: var(--ic-panel-3);
+  --pf-t--global--background--color--floating--default: var(--ic-panel-2);
+  --pf-t--global--background--color--floating--hover: var(--ic-panel-3);
+  --pf-t--global--background--color--floating--clicked: var(--ic-panel-3);
+  --pf-t--global--background--color--control--default: var(--ic-bg);
+  --pf-t--global--background--color--control--read-only: var(--ic-panel-2);
+  --pf-t--global--background--color--action--plain--hover: var(--ic-panel-2);
+  --pf-t--global--background--color--action--plain--clicked: var(--ic-panel-3);
+  --pf-t--global--background--color--action--plain--alt--hover: var(--ic-panel-2);
+  --pf-t--global--background--color--action--plain--alt--clicked: var(--ic-panel-3);
+  --pf-t--global--background--color--disabled--default: var(--ic-panel-3);
+  --pf-t--global--text--color--on-disabled: var(--ic-faint);
+  --pf-t--global--border--color--disabled: var(--ic-line);
+
+  --pf-t--global--text--color--regular: var(--ic-text);
+  --pf-t--global--text--color--subtle: var(--ic-muted);
+  --pf-t--global--text--color--placeholder: var(--ic-faint);
+  --pf-t--global--text--color--brand--default: var(--ic-accent);
+  --pf-t--global--text--color--link--default: var(--ic-accent);
+  --pf-t--global--text--color--link--hover: var(--ic-accent-hover);
+  --pf-t--global--text--color--on-brand--default: var(--ic-accent-ink);
+  --pf-t--global--text--color--on-brand--hover: var(--ic-accent-ink);
+  --pf-t--global--text--color--on-brand--clicked: var(--ic-accent-ink);
+  --pf-t--global--text--color--status--danger--default: var(--ic-danger);
+
+  --pf-t--global--icon--color--regular: var(--ic-text);
+  --pf-t--global--icon--color--subtle: var(--ic-muted);
+  --pf-t--global--icon--color--brand--default: var(--ic-accent);
+  --pf-t--global--icon--color--on-brand--default: var(--ic-accent-ink);
+
+  --pf-t--global--border--color--default: var(--ic-line);
+  --pf-t--global--border--color--subtle: var(--ic-line-soft);
+  --pf-t--global--border--color--hover: var(--ic-faint);
+  --pf-t--global--border--color--clicked: var(--ic-accent);
+  --pf-t--global--border--color--control--default: var(--ic-line);
+
+  --pf-t--global--color--brand--default: var(--ic-accent);
+  --pf-t--global--color--brand--hover: var(--ic-accent-hover);
+  --pf-t--global--color--brand--clicked: var(--ic-accent-hover);
+  --pf-t--global--color--status--danger--default: var(--ic-danger);
+  --pf-t--global--color--status--warning--default: var(--ic-warn);
+  --pf-t--global--color--status--success--default: var(--ic-ok);
+  --pf-t--global--color--status--info--default: var(--ic-accent);
+  --pf-t--global--focus-ring--color--default: var(--ic-accent);
+
+  /* keycloak.v3 variables */
+  --keycloak-bg-logo-url: none;
+  --keycloak-card-top-color: var(--ic-line-soft);
+}
+
+/* ---------- Page ---------- */
+.login-pf {
+  background-color: var(--ic-bg);
+}
+
+.login-pf body {
+  background: radial-gradient(90% 70% at 50% 0%, var(--ic-glow) 0%, var(--ic-bg) 60%) fixed;
+  color: var(--ic-text);
+  font-family: var(--ic-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ic-line);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* ---------- Brand (header.ftl) ---------- */
+#kc-header-wrapper.ic-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: start;
+  white-space: nowrap;
+  color: var(--ic-text) !important;
+}
+
+.ic-brand-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--ic-brand-gradient);
+  color: var(--ic-brand-ink);
+}
+
+.ic-brand-text b {
+  display: block;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.ic-brand-text small {
+  display: block;
+  color: var(--ic-muted);
+  font-size: 12px;
+}
+
+.pf-v6-c-login__header {
+  text-align: center;
+}
+
+/* ---------- Card ---------- */
+.login-pf .pf-v6-c-login {
+  --pf-v6-c-login__main--BackgroundColor: var(--ic-panel);
+  --pf-v6-c-login__main--BackdropFilter: none;
+  --pf-v6-c-login__main--BorderRadius: 14px;
+  --pf-v6-c-login__main--BorderWidth: 1px;
+  --pf-v6-c-login__main--BorderColor: var(--ic-line-soft);
+  --pf-v6-c-login__main--BoxShadow: var(--ic-shadow);
+}
+
+/* keycloak.v3 draws a 4px brand bar on top of the card; Surgical cards have none. */
+.login-pf .pf-v6-c-login__main {
+  border-top: 1px solid var(--ic-line-soft);
+}
+
+.login-pf #kc-page-title {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.login-pf .pf-v6-c-login__main-header-desc,
+.login-pf p.instruction {
+  color: var(--ic-muted);
+}
+
+/* ---------- Form fields ---------- */
+.login-pf .pf-v6-c-form__label-text {
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ic-muted);
+}
+
+.login-pf .pf-v6-c-form-control {
+  --pf-v6-c-form-control--BorderRadius: 9px;
+  --pf-v6-c-form-control--hover--after--BorderColor: var(--ic-faint);
+  transition: box-shadow 0.12s;
+}
+
+.login-pf .pf-v6-c-form-control:focus-within {
+  --pf-v6-c-form-control--after--BorderColor: var(--ic-accent);
+  --pf-v6-c-form-control--hover--after--BorderColor: var(--ic-accent);
+  box-shadow: 0 0 0 3px var(--ic-accent-soft);
+}
+
+.login-pf .pf-v6-c-form-control > :is(input, select, textarea):focus {
+  outline: none;
+}
+
+.login-pf input[type="checkbox"],
+.login-pf input[type="radio"] {
+  accent-color: var(--ic-accent);
+}
+
+/* ---------- Buttons ---------- */
+.login-pf .pf-v6-c-button {
+  --pf-v6-c-button--BorderRadius: 10px;
+  --pf-v6-c-button--FontWeight: 600;
+  --pf-v6-c-button--m-control--BorderRadius: 9px;
+  --pf-v6-c-button--m-secondary--Color: var(--ic-text);
+  --pf-v6-c-button--m-secondary--BorderColor: var(--ic-line);
+  --pf-v6-c-button--m-secondary--hover--Color: var(--ic-text);
+  --pf-v6-c-button--m-secondary--hover--BorderColor: var(--ic-faint);
+  --pf-v6-c-button--m-tertiary--Color: var(--ic-text);
+  --pf-v6-c-button--m-tertiary--BorderColor: var(--ic-line);
+  --pf-v6-c-button--m-tertiary--hover--Color: var(--ic-text);
+  --pf-v6-c-button--m-tertiary--hover--BorderColor: var(--ic-faint);
+}
+
+.login-pf .pf-v6-c-button:is(.pf-m-secondary, .pf-m-tertiary) {
+  background-color: var(--ic-panel-2);
+}
+
+.login-pf .pf-v6-c-button:is(.pf-m-secondary, .pf-m-tertiary):hover {
+  background-color: var(--ic-panel-3);
+}
+
+/* Full-width form actions use the Surgical large button (.btn.lg). */
+.login-pf .pf-v6-c-button.pf-m-block:not(.pf-m-link) {
+  --pf-v6-c-button--BorderRadius: 12px;
+  min-height: 46px;
+  font-size: 15px;
+}
+
+/* ---------- Alerts (Surgical .note) ---------- */
+.login-pf .pf-v6-c-alert.pf-m-inline {
+  --pf-v6-c-alert--BorderRadius: 10px;
+  --pf-v6-c-alert--BorderWidth: 1px;
+  --pf-v6-c-alert--BoxShadow: none;
+  --pf-v6-c-alert--m-inline--BoxShadow: none;
+  --pf-v6-c-alert--BackgroundColor: var(--ic-panel-2);
+  --pf-v6-c-alert--BorderColor: var(--ic-line);
+}
+
+.login-pf .pf-v6-c-alert.pf-m-inline.pf-m-info {
+  --pf-v6-c-alert--BackgroundColor: var(--ic-accent-soft);
+  --pf-v6-c-alert--BorderColor: var(--ic-accent);
+}
+
+.login-pf .pf-v6-c-alert.pf-m-inline.pf-m-success {
+  --pf-v6-c-alert--BackgroundColor: var(--ic-ok-soft);
+  --pf-v6-c-alert--BorderColor: var(--ic-ok);
+}
+
+.login-pf .pf-v6-c-alert.pf-m-inline.pf-m-warning {
+  --pf-v6-c-alert--BackgroundColor: var(--ic-warn-soft);
+  --pf-v6-c-alert--BorderColor: var(--ic-warn);
+}
+
+.login-pf .pf-v6-c-alert.pf-m-inline.pf-m-danger {
+  --pf-v6-c-alert--BackgroundColor: var(--ic-danger-soft);
+  --pf-v6-c-alert--BorderColor: var(--ic-danger);
+}
+
+/* ---------- Authenticator app (OTP) and recovery codes ---------- */
+.login-pf .kc-qr-code img {
+  border-radius: 12px;
+  border: 8px solid #ffffff;
+  box-shadow: none;
+}
+
+.login-pf #kc-totp-secret-key {
+  display: inline-block;
+  margin: 6px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--ic-line);
+  border-radius: 9px;
+  background: var(--ic-bg);
+  color: var(--ic-text);
+  font-family: var(--ic-font-mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.login-pf #kc-recovery-codes-list {
+  font-family: var(--ic-font-mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.login-pf #kc-totp-supported-apps li {
+  color: var(--ic-muted);
+}
+
+/* "Select a sign-in method" list */
+.login-pf .select-auth-container .pf-v6-c-data-list__item {
+  border: 1px solid var(--ic-line-soft);
+  border-radius: 12px;
+  margin-bottom: 8px;
+  background: var(--ic-panel-2);
+}
+
+.login-pf .select-auth-container .pf-v6-c-data-list__item:hover {
+  border-color: var(--ic-accent);
+  background: var(--ic-panel-3);
+}
+
+/* ---------- Footer notice (footer.ftl) ---------- */
+/* keycloak.v3 removes the bottom padding of the last footer band; the notice needs it back. */
+.login-pf .pf-v6-c-login__main-footer-band.ic-footer {
+  margin-block-start: 0;
+  padding-block: 14px 20px;
+}
+
+.ic-footer-note {
+  margin: 0;
+  color: var(--ic-faint);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.ic-footer-note svg {
+  margin-inline-end: 6px;
+  vertical-align: -2px;
+}
