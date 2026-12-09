@@ -72,3 +72,20 @@ A realm is imported only if it does not exist yet: an existing realm is never ch
 - an `interopify browser` flow: password, then the authenticator app (or a recovery code) for users who have one, then the Interopify MFA policy, which requires it from everyone;
 - a TOTP policy that every common authenticator app supports (6 digits, 30 seconds, SHA-1);
 - a 12-character password policy, brute-force lockout, 30-minute idle and 12-hour maximum sessions, and 90 days of login and admin events.
+
+## Admin access
+
+`KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD` in `.env` create a temporary admin in the `master` realm only when Keycloak starts on an empty database.
+Changing them later has no effect.
+Sign in with that admin at `<KC_HOSTNAME>/admin`, create a permanent admin, and delete the temporary one.
+
+To add a temporary admin to an existing database (for example when no admin was created, or its password is lost), run the Jenkins job with `BOOTSTRAP_ADMIN` ticked (Build with Parameters).
+Without Jenkins, stop Keycloak and run the `bootstrap-admin` command with the stack's configuration, from the directory with `docker-compose.yml`:
+
+```
+docker stop interopify_keycloak
+docker compose --env-file <path to .env> run --rm keycloak bootstrap-admin user --optimized --username:env KC_BOOTSTRAP_ADMIN_USERNAME --password:env KC_BOOTSTRAP_ADMIN_PASSWORD --no-prompt
+docker start interopify_keycloak
+```
+
+Both create the admin from the two values in `.env`; the username must not exist in the `master` realm yet.
