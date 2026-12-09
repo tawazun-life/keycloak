@@ -23,6 +23,9 @@
 // Building and pushing need none of the runtime secrets, so Compose reads the placeholder
 // values from .env.example for them. Only the Deploy stage reads the keycloak-env file.
 //
+// To add an admin to an existing database, run the job with BOOTSTRAP_ADMIN ticked (Build with
+// Parameters); see "Admin access" in docker/keycloak/README.md.
+//
 // NOTE: Jenkins runs on Windows → all local commands use `bat`, not `sh`.
 // Some Keycloak source paths are over 200 characters, which with the workspace path exceeds
 // Windows' 260-character limit, so the Checkout stage enables Git's long path support first.
@@ -36,6 +39,14 @@ pipeline {
             name:         'IMAGE_TAG',
             defaultValue: 'keycloak_staging',
             description:  'Tag to push to mfaisal6592/interopify'
+        )
+        booleanParam(
+            name:         'BOOTSTRAP_ADMIN',
+            defaultValue: false,
+            description:  'Before starting Keycloak, add a temporary admin to the master realm from ' +
+                          'KC_BOOTSTRAP_ADMIN_USERNAME and KC_BOOTSTRAP_ADMIN_PASSWORD in keycloak-env. ' +
+                          'Use it when no admin exists or the admin password is lost; the username must ' +
+                          'not exist yet. Keycloak is down for about a minute.'
         )
     }
 
@@ -108,6 +119,19 @@ pipeline {
                 bat 'docker network inspect interopify_tech >nul 2>&1 || docker network create interopify_tech'
                 withCredentials([file(credentialsId: 'keycloak-env', variable: 'KEYCLOAK_ENV_FILE')]) {
                     script {
+                        // KC_BOOTSTRAP_ADMIN_* only take effect when Keycloak starts on an empty
+                        // database, so an admin for an existing database is added with the
+                        // bootstrap-admin command, which needs Keycloak stopped. It also starts
+                        // PostgreSQL when it is not running; the up below starts Keycloak again
+                        // whether or not the command succeeds.
+                        def bootstrapAdminStatus = 0
+                        if (params.BOOTSTRAP_ADMIN) {
+                            bat(script: 'docker stop interopify_keycloak', returnStatus: true)
+                            bootstrapAdminStatus = bat(
+                                script: 'docker compose --env-file "%KEYCLOAK_ENV_FILE%" run --rm keycloak bootstrap-admin user --optimized --username:env KC_BOOTSTRAP_ADMIN_USERNAME --password:env KC_BOOTSTRAP_ADMIN_PASSWORD --no-prompt',
+                                returnStatus: true
+                            )
+                        }
                         try {
                             bat 'docker compose --env-file "%KEYCLOAK_ENV_FILE%" up -d --no-build'
                             // Fails the build unless Keycloak, and the PostgreSQL it depends on, become
@@ -118,6 +142,9 @@ pipeline {
                             bat(script: 'docker compose --env-file "%KEYCLOAK_ENV_FILE%" ps -a', returnStatus: true)
                             bat(script: 'docker logs --tail 200 interopify_keycloak', returnStatus: true)
                             throw err
+                        }
+                        if (bootstrapAdminStatus != 0) {
+                            error 'bootstrap-admin failed (see its output above), so no admin was added. Keycloak is running again.'
                         }
                     }
                 }
