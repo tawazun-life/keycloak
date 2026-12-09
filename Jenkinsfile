@@ -1,15 +1,18 @@
 // ═══════════════════════════════════════════════════════════════════════
-// Interopify Keycloak — Build & Push Pipeline
+// Interopify Keycloak — Build, Push & Deploy Pipeline
 // ═══════════════════════════════════════════════════════════════════════
 //
-// Builds the Keycloak image from this repository's sources (see Dockerfile)
-// and pushes it to Docker Hub as mfaisal6592/interopify:<IMAGE_TAG>.
+// Builds the Keycloak image from this repository's sources (see Dockerfile), pushes it
+// to Docker Hub as mfaisal6592/interopify:<IMAGE_TAG>, then starts or updates the stack
+// in docker-compose.yml on this Jenkins machine with that image.
 //
 // Jenkins credentials required (configure in Manage Jenkins → Credentials):
 //
-//   ID                        Type              Description
+//   ID                        Type               Description
 //   ──────────────────────────────────────────────────────────────────────
 //   dockerhub-creds           Username/Password  DockerHub login
+//   keycloak-env              Secret file        The stack's .env: a copy of .env.example
+//                                                with every "required" value set
 //
 // The Jenkins machine only needs Docker: the Maven/JDK/Node build runs inside
 // the image build. The first build downloads all dependencies and takes a long
@@ -17,8 +20,8 @@
 //
 // Custom providers and themes in docker/keycloak/ are baked into the image.
 //
-// docker-compose.yml requires the runtime secrets from .env. Building and pushing
-// never use them, so Compose reads the placeholder values from .env.example here.
+// Building and pushing need none of the runtime secrets, so Compose reads the placeholder
+// values from .env.example for them. Only the Deploy stage reads the keycloak-env file.
 //
 // NOTE: Jenkins runs on Windows → all local commands use `bat`, not `sh`.
 // Some Keycloak source paths are over 200 characters, which with the workspace path exceeds
@@ -37,7 +40,8 @@ pipeline {
     }
 
     environment {
-        // Read by docker-compose.yml for the image name of the keycloak service.
+        // Read by docker-compose.yml for the image name of the keycloak service. In the Deploy
+        // stage it overrides KEYCLOAK_IMAGE in the .env file, so the image just built is started.
         KEYCLOAK_IMAGE = "mfaisal6592/interopify:${params.IMAGE_TAG ?: 'keycloak_staging'}"
     }
 
@@ -92,11 +96,38 @@ pipeline {
                 }
             }
         }
+
+        // ── 4. Deploy ────────────────────────────────────────────────────
+        // Starts or updates the "keycloak" Compose project on this machine. The database is in
+        // the keycloak_postgres_data volume, so it survives updates; the realm in
+        // docker/keycloak/import/ is only imported when it does not exist yet.
+        stage('Deploy') {
+            steps {
+                echo "Starting ${env.KEYCLOAK_IMAGE} on this machine ..."
+                // Shared network for the Interopify stacks, declared external in docker-compose.yml.
+                bat 'docker network inspect interopify_tech >nul 2>&1 || docker network create interopify_tech'
+                withCredentials([file(credentialsId: 'keycloak-env', variable: 'KEYCLOAK_ENV_FILE')]) {
+                    script {
+                        try {
+                            bat 'docker compose --env-file "%KEYCLOAK_ENV_FILE%" up -d --no-build'
+                            // Fails the build unless Keycloak, and the PostgreSQL it depends on, become
+                            // healthy. The backup image checks its health only every 5 minutes, so the
+                            // stage does not wait for the whole stack.
+                            bat 'docker compose --env-file "%KEYCLOAK_ENV_FILE%" up -d --no-build --wait --wait-timeout 600 keycloak'
+                        } catch (err) {
+                            bat(script: 'docker compose --env-file "%KEYCLOAK_ENV_FILE%" ps -a', returnStatus: true)
+                            bat(script: 'docker logs --tail 200 interopify_keycloak', returnStatus: true)
+                            throw err
+                        }
+                    }
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo "Pushed ${env.KEYCLOAK_IMAGE}."
+            echo "Pushed and started ${env.KEYCLOAK_IMAGE}."
         }
         failure {
             echo "Build failed — review stage logs above."
