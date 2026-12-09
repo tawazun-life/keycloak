@@ -6,7 +6,8 @@
 # backups and a PostgreSQL metrics exporter.
 #
 # Server setup (for example in /etc/docker-composes/keycloak):
-#   1. Copy docker-compose.yml, .env.example and the docker/postgres/ directory.
+#   1. Copy docker-compose.yml, .env.example and the docker/postgres/ and
+#      docker/keycloak/import/ directories.
 #   2. cp .env.example .env && chmod 600 .env       then set every value marked "required".
 #   3. Optional: env/keycloak.env for extra Keycloak options and custom provider settings
 #      (see env/keycloak.env.example).
@@ -68,12 +69,17 @@ services:
         KEYCLOAK_FEATURES_DISABLED: ""   # e.g. "impersonation"
     container_name: interopify_keycloak
     restart: unless-stopped
-    command: ["start", "--optimized"]
+    # --import-realm creates the realms in docker/keycloak/import/ that do not exist yet;
+    # it never changes an existing realm.
+    command: ["start", "--optimized", "--import-realm"]
     depends_on:
       postgres:
         condition: service_healthy
     ports:
       - "${KEYCLOAK_HTTP_BIND:-127.0.0.1:9008}:8080"
+    volumes:
+      # Mounted over the /opt/keycloak/data tmpfs below.
+      - ./docker/keycloak/import:/opt/keycloak/data/import:ro
     environment:
       # Database (the vendor is fixed in the image at build time)
       KC_DB_URL_HOST: keycloak-postgres
@@ -98,6 +104,10 @@ services:
       KC_LOG: console
       KC_LOG_CONSOLE_OUTPUT: json
       KC_LOG_LEVEL: ${KC_LOG_LEVEL:-INFO}
+      # Browser cache lifetime, in seconds, of theme files (CSS, images, scripts). Their URLs
+      # change only with the Keycloak version, so an image that updates only a theme reaches
+      # browsers after at most this long. Keycloak's default is 30 days.
+      KC_SPI_THEME__STATIC_MAX_AGE: ${KEYCLOAK_THEME_MAX_AGE:-86400}
       # Temporary admin for the first start; see .env.example.
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:-}

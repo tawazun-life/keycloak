@@ -13,5 +13,7 @@ js/node
 env
 docker/nginx
 docker/postgres
+# Realm imports are mounted by docker-compose.yml, not baked into the image.
+docker/keycloak/import
 Jenkinsfile
 docker-compose.yml
