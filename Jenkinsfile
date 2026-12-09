@@ -21,6 +21,8 @@
 // never use them, so Compose reads the placeholder values from .env.example here.
 //
 // NOTE: Jenkins runs on Windows → all local commands use `bat`, not `sh`.
+// Some Keycloak source paths are over 200 characters, which with the workspace path exceeds
+// Windows' 260-character limit, so the Checkout stage enables Git's long path support first.
 // ═══════════════════════════════════════════════════════════════════════
 
 pipeline {
@@ -44,11 +46,23 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '10'))
         timeout(time: 120, unit: 'MINUTES')
         disableConcurrentBuilds()
+        // The Checkout stage checks out the sources instead.
+        skipDefaultCheckout()
     }
 
     stages {
 
-        // ── 1. Build ─────────────────────────────────────────────────────
+        // ── 1. Checkout ──────────────────────────────────────────────────
+        stage('Checkout') {
+            steps {
+                // Set core.longpaths in the workspace repository before checkout writes any file;
+                // checkout then fetches into this repository instead of cloning a new one.
+                bat 'git init --quiet . && git config core.longpaths true'
+                checkout scm
+            }
+        }
+
+        // ── 2. Build ─────────────────────────────────────────────────────
         stage('Build Image') {
             steps {
                 echo "Building ${env.KEYCLOAK_IMAGE} ..."
@@ -56,7 +70,7 @@ pipeline {
             }
         }
 
-        // ── 2. Push ──────────────────────────────────────────────────────
+        // ── 3. Push ──────────────────────────────────────────────────────
         stage('Push Image') {
             steps {
                 echo "Pushing ${env.KEYCLOAK_IMAGE} to DockerHub ..."
@@ -65,18 +79,22 @@ pipeline {
                     usernameVariable: 'DOCKER_USERNAME',
                     passwordVariable: 'DOCKER_PASSWORD'
                 )]) {
-                    // Windows cmd: env vars use %VAR% syntax
-                    bat 'echo %DOCKER_PASSWORD%| docker login -u %DOCKER_USERNAME% --password-stdin'
-                    bat 'docker compose --env-file .env.example push keycloak'
+                    script {
+                        try {
+                            // Windows cmd: env vars use %VAR% syntax
+                            bat 'echo %DOCKER_PASSWORD%| docker login -u %DOCKER_USERNAME% --password-stdin'
+                            bat 'docker compose --env-file .env.example push keycloak'
+                        } finally {
+                            // Here rather than in post, which also runs when no workspace was allocated.
+                            bat 'docker logout'
+                        }
+                    }
                 }
             }
         }
     }
 
     post {
-        always {
-            bat 'docker logout'
-        }
         success {
             echo "Pushed ${env.KEYCLOAK_IMAGE}."
         }
