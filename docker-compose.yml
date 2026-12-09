@@ -1,0 +1,268 @@
+# ═══════════════════════════════════════════════════════════════════════
+# Interopify Keycloak — Production Docker Compose
+# ═══════════════════════════════════════════════════════════════════════
+#
+# Self-contained identity stack: Keycloak, its own PostgreSQL, scheduled database
+# backups and a PostgreSQL metrics exporter.
+#
+# Server setup (for example in /etc/docker-composes/keycloak):
+#   1. Copy docker-compose.yml, .env.example and the docker/postgres/ and
+#      docker/keycloak/import/ directories.
+#   2. cp .env.example .env && chmod 600 .env       then set every value marked "required".
+#   3. Optional: env/keycloak.env for extra Keycloak options and custom provider settings
+#      (see env/keycloak.env.example).
+#   4. docker compose pull && docker compose up -d
+#   5. Install docker/nginx/keycloak.conf as an nginx site and run certbot for it.
+#
+# Usage:
+#   docker compose build keycloak          # Build the image from this repository's sources
+#   docker compose push keycloak           # Push it to Docker Hub
+#   docker compose up -d                   # Start or update the stack
+#   docker compose ps                      # Health of every service
+#   docker compose logs -f keycloak        # Follow Keycloak logs (JSON)
+#
+# Ports (nothing is published on a public interface):
+#   127.0.0.1:9008 → Keycloak HTTP, for the host nginx, which terminates TLS
+#   Keycloak management (health, metrics) on 9000 and PostgreSQL on 5432 are reachable
+#   only from inside the Docker networks.
+#
+# Networks:
+#   backend          internal network for PostgreSQL: no host access, no internet access
+#   interopify_tech  shared network: Interopify services call Keycloak at http://keycloak:8080,
+#                    and Prometheus scrapes Keycloak and the exporter from here
+#
+# Prometheus jobs (/etc/docker-composes/observability/prometheus/prometheus.yml):
+#   - job_name: keycloak
+#     static_configs:
+#       - targets: ['interopify_keycloak:9000']
+#   - job_name: keycloak-postgres
+#     static_configs:
+#       - targets: ['keycloak-postgres-exporter:9187']
+#
+# Memory: the host has little free RAM, so every service has a limit, set from .env.
+# Check `free -m` before raising them.
+# ═══════════════════════════════════════════════════════════════════════
+
+name: keycloak
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+
+  # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  # KEYCLOAK
+  # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-mfaisal6592/interopify:keycloak_staging}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Build-time options baked into the image; changing them needs a new image.
+        KEYCLOAK_DB: postgres
+        KEYCLOAK_FEATURES: ""            # e.g. "token-exchange,scripts"
+        KEYCLOAK_FEATURES_DISABLED: ""   # e.g. "impersonation"
+    container_name: interopify_keycloak
+    restart: unless-stopped
+    # --import-realm creates the realms in docker/keycloak/import/ that do not exist yet;
+    # it never changes an existing realm.
+    command: ["start", "--optimized", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${KEYCLOAK_HTTP_BIND:-127.0.0.1:9008}:8080"
+    volumes:
+      # Mounted over the /opt/keycloak/data tmpfs below.
+      - ./docker/keycloak/import:/opt/keycloak/data/import:ro
+    environment:
+      # Database (the vendor is fixed in the image at build time)
+      KC_DB_URL_HOST: keycloak-postgres
+      KC_DB_URL_DATABASE: ${KEYCLOAK_DB_NAME:-keycloak}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USERNAME:-keycloak}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+      # Equal initial, minimum and maximum pool sizes, as Keycloak recommends,
+      # so no connections are opened while under load.
+      KC_DB_POOL_INITIAL_SIZE: ${KEYCLOAK_DB_POOL_SIZE:-20}
+      KC_DB_POOL_MIN_SIZE: ${KEYCLOAK_DB_POOL_SIZE:-20}
+      KC_DB_POOL_MAX_SIZE: ${KEYCLOAK_DB_POOL_SIZE:-20}
+      # Hostname and reverse proxy: TLS ends at the host nginx, which sends X-Forwarded-* headers.
+      KC_HOSTNAME: ${KC_HOSTNAME:?Set KC_HOSTNAME in .env}
+      # Lets services on interopify_tech call http://keycloak:8080 for back-channel requests
+      # (token, JWKS, introspection) while tokens keep the public issuer.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      # Answer 503 when overloaded instead of queueing requests without limit.
+      KC_HTTP_MAX_QUEUED_REQUESTS: "1000"
+      # Logging: JSON on stdout, rotated by the json-file driver.
+      KC_LOG: console
+      KC_LOG_CONSOLE_OUTPUT: json
+      KC_LOG_LEVEL: ${KC_LOG_LEVEL:-INFO}
+      # Browser cache lifetime, in seconds, of theme files (CSS, images, scripts). Their URLs
+      # change only with the Keycloak version, so an image that updates only a theme reaches
+      # browsers after at most this long. Keycloak's default is 30 days.
+      KC_SPI_THEME__STATIC_MAX_AGE: ${KEYCLOAK_THEME_MAX_AGE:-86400}
+      # Temporary admin for the first start; see .env.example.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:-}
+    env_file:
+      # Extra Keycloak options and custom provider (SPI) settings.
+      # Optional, so that `docker compose build` works on machines without the file.
+      - path: ./env/keycloak.env
+        required: false
+    healthcheck:
+      # The runtime image has no curl or grep, so the check uses bash's /dev/tcp.
+      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && read -r status <&3 && [[ "$$status" == *" 200 "* ]]']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 120s   # first start creates the schema
+    stop_grace_period: 60s
+    mem_limit: ${KEYCLOAK_MEM_LIMIT:-1536m}
+    mem_reservation: ${KEYCLOAK_MEM_RESERVATION:-1250m}
+    cpus: ${KEYCLOAK_CPUS:-2}
+    read_only: true
+    tmpfs:
+      - /tmp:uid=1000,gid=0,mode=0770
+      - /opt/keycloak/data:uid=1000,gid=0,mode=0770
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    networks:
+      - backend
+      - interopify_tech
+
+  # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  # DATABASE
+  # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  # PostgreSQL 18, the version Keycloak's test suite runs against.
+  # On first start docker/postgres/initdb/ creates the Keycloak database owner and a
+  # read-only monitoring role; the postgres superuser is for maintenance only.
+  postgres:
+    image: postgres:18
+    container_name: keycloak-postgres
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - max_connections=100
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - log_min_duration_statement=1000   # log queries slower than 1s
+      - -c
+      - log_lock_waits=on
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # Read by docker/postgres/initdb/10-keycloak.sh, only when the volume is first initialised.
+      KEYCLOAK_DB_NAME: ${KEYCLOAK_DB_NAME:-keycloak}
+      KEYCLOAK_DB_USERNAME: ${KEYCLOAK_DB_USERNAME:-keycloak}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+      POSTGRES_EXPORTER_PASSWORD: ${POSTGRES_EXPORTER_PASSWORD:?Set POSTGRES_EXPORTER_PASSWORD in .env}
+    volumes:
+      # postgres:18 keeps its data in /var/lib/postgresql/18/docker, so the volume is
+      # mounted one level up (not at /var/lib/postgresql/data as for older versions).
+      - postgres_data:/var/lib/postgresql
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP rather than the socket: during first-time initialisation PostgreSQL only listens
+      # on the socket, so Keycloak waits until the database and roles exist.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    shm_size: 256mb
+    stop_grace_period: 60s
+    mem_limit: ${POSTGRES_MEM_LIMIT:-1g}
+    mem_reservation: ${POSTGRES_MEM_RESERVATION:-512m}
+    cpus: ${POSTGRES_CPUS:-2}
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    networks:
+      - backend
+
+  # Logical backups of the Keycloak database with daily, weekly and monthly retention.
+  # Copy the backups volume off the host as well; a backup on the same disk does not
+  # survive losing the server.
+  postgres-backup:
+    image: prodrigestivill/postgres-backup-local:18
+    container_name: keycloak-postgres-backup
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: keycloak-postgres
+      POSTGRES_DB: ${KEYCLOAK_DB_NAME:-keycloak}
+      POSTGRES_USER: ${KEYCLOAK_DB_USERNAME:-keycloak}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+      SCHEDULE: ${BACKUP_SCHEDULE:-@daily}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+      BACKUP_KEEP_WEEKS: ${BACKUP_KEEP_WEEKS:-4}
+      BACKUP_KEEP_MONTHS: ${BACKUP_KEEP_MONTHS:-6}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - postgres_backups:/backups
+    mem_limit: 256m
+    cpus: 0.5
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    networks:
+      - backend
+
+  # PostgreSQL metrics for Prometheus, connecting with the read-only monitoring role.
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    container_name: keycloak-postgres-exporter
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATA_SOURCE_URI: keycloak-postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: postgres_exporter
+      DATA_SOURCE_PASS: ${POSTGRES_EXPORTER_PASSWORD:?Set POSTGRES_EXPORTER_PASSWORD in .env}
+    mem_limit: 128m
+    cpus: 0.25
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    networks:
+      - backend
+      - interopify_tech
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# VOLUMES & NETWORKS
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+volumes:
+  postgres_data:
+  postgres_backups:
+
+networks:
+  backend:
+    internal: true
+  interopify_tech:
+    name: interopify_tech
+    external: true

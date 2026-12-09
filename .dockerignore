@@ -1,0 +1,19 @@
+# Build context for the root Dockerfile: sources plus docker/keycloak/ (providers, themes).
+# Build output and the git history would add several hundred MB; .env and env/ hold secrets.
+.git
+.vs
+.idea
+.vscode
+**/target
+**/node_modules
+**/.wireit
+js/node
+.env
+.env.*
+env
+docker/nginx
+docker/postgres
+# Realm imports are mounted by docker-compose.yml, not baked into the image.
+docker/keycloak/import
+Jenkinsfile
+docker-compose.yml
